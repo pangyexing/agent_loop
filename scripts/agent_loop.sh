@@ -139,7 +139,7 @@ while true; do
     # 判断结果 — 先检测 rate limit
     if grep -qi "hit your limit\|rate limit\|too many requests\|Execution error" "$LOGFILE" && \
        ! grep -q "TASK_COMPLETE" "$LOGFILE"; then
-        echo "  ⏸️  API 限额，不计入失败次数，等待 60 秒..."
+        echo "  ⏸️  API 限额，不计入失败次数，等待 30 分钟..."
         # 恢复任务状态为 pending（lock 时已改为 in_progress）
         node -e "
             const fs = require('fs');
@@ -149,7 +149,7 @@ while true; do
             if (t) { t.status = 'pending'; delete t.started_at; }
             fs.writeFileSync(p, JSON.stringify(tasks, null, 2));
         "
-        sleep 60
+        sleep 1800
         continue
     fi
 
