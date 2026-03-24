@@ -136,7 +136,23 @@ while true; do
            --effort "$EFFORT" \
     ) &> "$LOGFILE" || true
 
-    # 判断结果
+    # 判断结果 — 先检测 rate limit
+    if grep -qi "hit your limit\|rate limit\|too many requests\|Execution error" "$LOGFILE" && \
+       ! grep -q "TASK_COMPLETE" "$LOGFILE"; then
+        echo "  ⏸️  API 限额，不计入失败次数，等待 60 秒..."
+        # 恢复任务状态为 pending（lock 时已改为 in_progress）
+        node -e "
+            const fs = require('fs');
+            const p = '$ROOT_DIR/tasks/pending.json';
+            const tasks = JSON.parse(fs.readFileSync(p,'utf8'));
+            const t = tasks.find(x => x.id === '$TASK_ID');
+            if (t) { t.status = 'pending'; delete t.started_at; }
+            fs.writeFileSync(p, JSON.stringify(tasks, null, 2));
+        "
+        sleep 60
+        continue
+    fi
+
     if grep -q "TASK_COMPLETE" "$LOGFILE"; then
         echo "  ✅ 任务完成"
 

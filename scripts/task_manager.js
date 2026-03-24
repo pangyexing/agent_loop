@@ -11,6 +11,7 @@
  *   node scripts/task_manager.js list
  *   node scripts/task_manager.js next              # 输出下一个待处理任务 JSON
  *   node scripts/task_manager.js init              # 初始化 tasks 目录
+ *   node scripts/task_manager.js reset [id|--all]  # 重置 blocked 任务为 pending
  */
 
 const fs = require('fs');
@@ -175,6 +176,25 @@ switch (command) {
         });
         writeJSON(PENDING_PATH, pending);
         console.log(`📝 新增问题: ${description}`);
+        break;
+    }
+
+    case 'reset': {
+        const id = args[0];
+        const pending = readJSON(PENDING_PATH);
+        let count = 0;
+        for (const task of pending) {
+            if (task.status === 'blocked' && (id === '--all' || task.id === id)) {
+                task.status = 'pending';
+                task.retry_count = 0;
+                delete task.block_reason;
+                delete task.blocked_at;
+                delete task.started_at;
+                count++;
+            }
+        }
+        writeJSON(PENDING_PATH, pending);
+        console.log(`🔄 已重置 ${count} 个任务`);
         break;
     }
 
