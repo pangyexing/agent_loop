@@ -1,0 +1,38 @@
+{
+  "project": {
+    "name": "my-project",
+    "dir": "/path/to/your/project",
+    "description": "项目描述"
+  },
+  "agent": {
+    "model": "claude-opus-4-6",
+    "effort": "high",
+    "max_iterations": 5,
+    "max_retries": 3
+  },
+  "build": {
+    "command": "echo 'No build configured'",
+    "serve_command": "python3 -m http.server 8080",
+    "serve_dir": "./build",
+    "port": 8080,
+    "health_check_url": "http://127.0.0.1:8080/index.html",
+    "health_check_timeout": 30
+  },
+  "evaluate": {
+    "tool": "puppeteer",
+    "url": "http://127.0.0.1:8080/index.html",
+    "viewport": { "width": 720, "height": 1280 },
+    "screenshot_dir": "screenshots",
+    "scenes": {
+      "default": {
+        "wait": 5000,
+        "actions": []
+      }
+    }
+  },
+  "tasks": {
+    "source": "",
+    "dir": "tasks",
+    "priorities": ["P0", "P1", "P2", "P3"]
+  }
+}

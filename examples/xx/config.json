@@ -1,0 +1,74 @@
+{
+  "project": {
+    "name": "持戒集灵",
+    "dir": "/Users/pangyexing/work/ai_project/xx",
+    "description": "Cocos Creator 宠物养成 + 习惯打卡游戏"
+  },
+  "agent": {
+    "model": "claude-opus-4-6",
+    "effort": "high",
+    "max_iterations": 5,
+    "max_retries": 3
+  },
+  "build": {
+    "command": "/Applications/Cocos/Creator/3.8.8/CocosCreator.app/Contents/MacOS/CocosCreator --project /Users/pangyexing/work/ai_project/xx --build 'platform=web-mobile;startScene=bc7179b7-d703-4d85-843b-de27b8d9e6a4' 2>&1 | tail -10",
+    "serve_command": "python3 -m http.server 8080",
+    "serve_dir": "build/web-mobile",
+    "port": 8080,
+    "health_check_url": "http://127.0.0.1:8080/index.html",
+    "health_check_timeout": 30
+  },
+  "evaluate": {
+    "tool": "puppeteer",
+    "url": "http://127.0.0.1:8080/index.html",
+    "viewport": { "width": 720, "height": 1280 },
+    "screenshot_dir": "screenshots",
+    "scenes": {
+      "Home": {
+        "wait": 8000,
+        "actions": []
+      },
+      "CheckIn": {
+        "wait": 12000,
+        "actions": []
+      },
+      "Manor": {
+        "wait": 12000,
+        "actions": [
+          { "type": "click", "x": 630, "y": 240, "delay": 2000 }
+        ]
+      },
+      "Collection": {
+        "wait": 10000,
+        "actions": [
+          { "type": "click", "x": 630, "y": 240, "delay": 1500 },
+          { "type": "click", "x": 360, "y": 1230, "delay": 3000 }
+        ]
+      },
+      "Profile": {
+        "wait": 10000,
+        "actions": [
+          { "type": "click", "x": 630, "y": 240, "delay": 1500 },
+          { "type": "click", "x": 540, "y": 1230, "delay": 3000 }
+        ]
+      },
+      "PetTap": {
+        "wait": 10000,
+        "actions": [
+          { "type": "click", "x": 630, "y": 240, "delay": 1500 },
+          { "type": "click_grid", "x1": 200, "y1": 560, "x2": 520, "y2": 920, "step": 80, "delay": 200 },
+          { "type": "wait", "ms": 2000 }
+        ]
+      },
+      "default": {
+        "wait": 8000,
+        "actions": []
+      }
+    }
+  },
+  "tasks": {
+    "source": "/Users/pangyexing/notes/xx/改进方案0324.md",
+    "dir": "tasks",
+    "priorities": ["P0", "P1", "P2", "P3"]
+  }
+}

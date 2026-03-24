@@ -1,0 +1,17 @@
+{
+  "name": "agent-loop",
+  "version": "1.0.0",
+  "description": "通用 Claude Code 自动迭代 Pipeline — 灵感来自 Anthropic C Compiler Agent Teams",
+  "scripts": {
+    "extract": "node scripts/extract_tasks.js",
+    "list": "node scripts/task_manager.js list",
+    "init": "node scripts/task_manager.js init",
+    "build": "bash scripts/build.sh",
+    "evaluate": "node scripts/evaluate.js",
+    "start": "bash scripts/agent_loop.sh",
+    "dry-run": "bash scripts/agent_loop.sh --dry-run"
+  },
+  "dependencies": {
+    "puppeteer": "^24.40.0"
+  }
+}

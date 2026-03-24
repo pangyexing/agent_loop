@@ -1,0 +1,6 @@
+node_modules/
+agent_logs/
+tasks/pending.json
+tasks/completed.json
+tasks/issues.json
+screenshots/
