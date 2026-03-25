@@ -64,6 +64,14 @@ while ((match = tableRegex.exec(content)) !== null) {
     });
 }
 
+// ID 前缀到优先级的映射（适用于 C-01, H-01, M-01, L-01 格式）
+const ID_PREFIX_PRIORITY = {
+    'C': 'P0',   // Critical
+    'H': 'P1',   // High
+    'M': 'P2',   // Medium
+    'L': 'P3',   // Low
+};
+
 // Step 2: 按 ## 标题分节
 const sections = [];
 const sectionRegex = /^## (.+)$/gm;
@@ -88,13 +96,13 @@ if (lastTitle) {
     });
 }
 
-// Step 3: 从每个 section 提取编号列表项作为任务
+// Step 3: 从每个 section 提取任务
 const tasks = [];
 let taskOrder = 0;
 
 for (const section of sectionMatches) {
-    // 跳过纯诊断/总览/附录章节
-    if (/总体诊断|实施优先级|附/.test(section.title)) continue;
+    // 跳过纯诊断/总览/附录/优先级建议章节
+    if (/总体诊断|实施优先级|修复优先级|统计总览|附/.test(section.title)) continue;
 
     // 确定 section 优先级
     let sectionPriority = PRIORITIES[PRIORITIES.length - 1]; // 默认最低
@@ -106,7 +114,66 @@ for (const section of sectionMatches) {
         }
     }
 
-    // 提取编号列表: "1. **标题**: 描述" 或 "1. **标题**：描述"
+    // === 模式 A: ### ID Title 格式（如 ### C-01 标题） ===
+    // 按 ### 拆分子章节
+    const subSectionRegex = /^### ([A-Z])-(\d+)\s+(.+)$/gm;
+    let subMatch;
+    const subSections = [];
+    while ((subMatch = subSectionRegex.exec(section.body)) !== null) {
+        subSections.push({
+            prefix: subMatch[1],
+            num: subMatch[2],
+            title: subMatch[3].trim(),
+            startIdx: subMatch.index + subMatch[0].length
+        });
+    }
+    // 获取每个子章节的 body
+    for (let i = 0; i < subSections.length; i++) {
+        const start = subSections[i].startIdx;
+        const end = i + 1 < subSections.length
+            ? section.body.indexOf(`### ${subSections[i + 1].prefix}-${subSections[i + 1].num}`, start)
+            : section.body.length;
+        subSections[i].body = section.body.substring(start, end);
+    }
+
+    for (const sub of subSections) {
+        const id = `${sub.prefix}-${sub.num}`.toLowerCase();
+        const priority = ID_PREFIX_PRIORITY[sub.prefix] || sectionPriority;
+
+        // 提取 bullet 字段
+        const fields = {};
+        const bulletRegex = /^- \*\*(.+?)\*\*[：:]\s*(.+)/gm;
+        let bMatch;
+        while ((bMatch = bulletRegex.exec(sub.body)) !== null) {
+            fields[bMatch[1].trim()] = bMatch[2].trim();
+        }
+
+        const description = fields['描述'] || sub.title;
+        const relatedFiles = fields['文件']
+            ? fields['文件'].split(/[,，]/).map(f => f.replace(/`/g, '').trim()).filter(Boolean)
+            : [];
+        const impact = fields['影响'] || '';
+
+        // 根据文件路径推断场景
+        const scene = guessScene(relatedFiles);
+
+        tasks.push({
+            id,
+            title: sub.title,
+            priority,
+            section: section.title,
+            description: impact ? `${description}（影响: ${impact}）` : description,
+            acceptance: `${id.toUpperCase()} ${sub.title}修复完成，验证通过`,
+            scene,
+            related_files: relatedFiles,
+            status: 'pending',
+            retry_count: 0,
+            order: taskOrder++,
+            created_at: new Date().toISOString()
+        });
+    }
+
+    // === 模式 B: 编号列表 "1. **标题**: 描述" ===
     const itemRegex = /^\d+\.\s+\*\*(.+?)\*\*[：:]\s*(.+)/gm;
     let itemMatch;
     while ((itemMatch = itemRegex.exec(section.body)) !== null) {
@@ -124,6 +191,9 @@ for (const section of sectionMatches) {
             .substring(0, 20);
         const id = `${toSlug(sectionKey)}-${toSlug(titleKey)}`.toLowerCase();
 
+        // 避免与模式 A 重复
+        if (tasks.some(t => t.id === id)) continue;
+
         tasks.push({
             id,
             title,
@@ -140,7 +210,7 @@ for (const section of sectionMatches) {
         });
     }
 
-    // 也提取表格中的行作为任务（适用于 UI/UX 优化等表格式内容）
+    // === 模式 C: 表格行作为任务 ===
     const tableRowRegex = /^\|\s*(.+?)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*\|$/gm;
     let tableMatch;
     let isFirstRow = true;
@@ -150,7 +220,7 @@ for (const section of sectionMatches) {
 
         // 跳过表头和分隔行
         if (col1.includes('---') || col1 === '问题' || col1 === '系统' ||
-            col1 === '优先级' || col1 === '维度') {
+            col1 === '优先级' || col1 === '维度' || col1 === '严重程度') {
             isFirstRow = false;
             continue;
         }
@@ -158,7 +228,7 @@ for (const section of sectionMatches) {
 
         const id = `${toSlug(section.title.substring(0, 10))}-${toSlug(col1.substring(0, 20))}`.toLowerCase();
 
-        // 避免与编号列表重复
+        // 避免与其他模式重复
         if (tasks.some(t => t.id === id)) continue;
 
         tasks.push({
@@ -181,6 +251,17 @@ for (const section of sectionMatches) {
 outputTasks(tasks);
 
 // ============ 工具函数 ============
+
+function guessScene(files) {
+    const joined = files.join(' ').toLowerCase();
+    if (/checkin/.test(joined)) return 'CheckIn';
+    if (/collection/.test(joined)) return 'Collection';
+    if (/profile|achievement|vowmanage/.test(joined)) return 'Profile';
+    if (/home|manor/.test(joined)) return 'Home';
+    if (/pet|feed|hatch/.test(joined)) return 'Manor';
+    if (/social|rank|friend/.test(joined)) return 'Home';
+    return 'default';
+}
 
 function toSlug(str) {
     return str
